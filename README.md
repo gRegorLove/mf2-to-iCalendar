@@ -5,7 +5,7 @@ Convert microformats [h-event](https://microformats.org/wiki/h-event) to iCalend
 Note: This is currently very much an _alpha_ version, doing the minimal amount I needed it to do. I plan to expand it, though. Issue reports are welcomed.
 
 ## Requirements
-* PHP 7.4+
+* PHP 8.2+
 * [php-mf2](https://github.com/indieweb/php-mf2) - included via Composer
 * [php-mf-cleaner](https://github.com/barnabywalters/php-mf-cleaner) - included via Composer
 

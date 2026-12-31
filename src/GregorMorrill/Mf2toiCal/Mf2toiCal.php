@@ -7,30 +7,25 @@ namespace GregorMorrill\Mf2toiCal;
 use DateTime;
 use DateTimeZone;
 use Mf2;
+use RuntimeException;
 use BarnabyWalters\Mf2 as Mf2helper;
 
 mb_internal_encoding('UTF-8');
 
-if (!defined('PRODID_DOMAIN')) {
-    define('PRODID_DOMAIN', 'example.com');
-}
-
 class Mf2toiCal
 {
-    private string $version = '0.0.4';
-    private string $url;
-    private string $lang;
-    private string $charset;
+    const VERSION = '0.1.0';
+
     private ?string $html = null;
 
     public function __construct(
-        string $url,
-        string $lang = 'en',
-        string $charset = 'utf-8'
+        private string $url,
+        private string $lang = 'en',
+        private string $charset = 'utf-8'
     ) {
-        $this->url = $url;
-        $this->lang = $lang;
-        $this->charset = $charset;
+        if (!defined('PRODID_DOMAIN')) {
+            define('PRODID_DOMAIN', 'example.com');
+        }
     }
 
     /**
@@ -51,15 +46,16 @@ class Mf2toiCal
         return null;
     }
 
-    public function setHtml(string $html): void
+    public function setHtml(string $html): self
     {
         $this->html = $html;
+        return $this;
     }
 
     /**
      * Convert h-event microformats to iCalendar
      */
-    public function convert(): void
+    public function convert(): string
     {
         // mf2 parsing can return null if not an HTML document.
         // use null coalesce operator to ensure $microformats
@@ -75,7 +71,7 @@ class Mf2toiCal
 
         $lines = [];
         $lines[] = 'BEGIN:VCALENDAR';
-        $lines[] = sprintf('PRODID:-//%s//mf2 to iCalendar %s//EN', PRODID_DOMAIN, $this->version);
+        $lines[] = sprintf('PRODID:-//%s//mf2 to iCalendar %s//EN', PRODID_DOMAIN, self::VERSION);
         $lines[] = 'VERSION:2.0';
         $lines[] = 'METHOD:PUBLISH';
 
@@ -100,7 +96,7 @@ class Mf2toiCal
 
             $lines[] = $this->fold( 'URL:' . $url );
             $lines[] = $this->format_dtstamp( Mf2helper\getPlaintext($event, 'published', '') );
-            $lines[] = 'DTSTART:' . $this->format_date( Mf2helper\getPlaintext($event, 'start') );
+            $lines[] = 'DTSTART:' . $this->format_date( Mf2helper\getPlaintext($event, 'start', 'now') );
 
             if (Mf2helper\hasProp($event, 'end')) {
                 $lines[] = 'DTEND:' . $this->format_date( Mf2helper\getPlaintext($event, 'end') );
@@ -135,10 +131,29 @@ class Mf2toiCal
 
         $lines[] = 'END:VCALENDAR';
 
-        header('Content-Disposition: attachment; filename=calendar.ics');
+        return implode("\r\n", array_filter($lines));
+    }
+
+    /**
+     * Convert and download
+     */
+    public function download(
+        string $filename = 'calendar.ics'
+    ): void {
+        if (headers_sent()) {
+            throw new RuntimeException(
+                sprintf('Could not download %s because some headers were already sent',
+                    $filename
+                )
+            );
+        }
+
+        $ics = $this->convert();
+
+        header('Content-Disposition: attachment; filename=' . $filename);
         header('Connection: close');
         header('Content-Type: text/calendar; charset=utf8; name=calendar.ics');
-        echo implode("\r\n", array_filter($lines));
+        echo $ics;
         exit;
     }
 
